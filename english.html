@@ -85,13 +85,67 @@
   .btn-speak:active { transform: scale(.95); }
 
   .answer-hint { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-  .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; min-height: 54px; align-items: center; }
-  .actions button { min-width: 120px; font-size: 16px; padding: 13px 20px; border-radius: 12px; }
-  .btn-know { background: var(--green); border-color: var(--green); color: #fff; }
+  .actions { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; min-height: 72px; align-items: center; }
+
+  .btn-reveal { min-width: 128px; font-size: 16px; padding: 13px 20px; border-radius: 12px; background: #fff; }
+
+  .pill-btn {
+    position: relative;
+    min-width: 148px;
+    height: 56px;
+    padding: 0 20px;
+    border-radius: 28px;
+    border: none;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    overflow: visible;
+    transition: transform .12s, background .2s;
+    box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  }
+  .pill-btn:active { transform: scale(.98); }
+  .icon { font-size: 20px; line-height: 1; position: relative; z-index: 2; }
+  .label { position: relative; z-index: 2; }
+
+  .btn-know { background: var(--green); }
+  .btn-know.completed { background: #168653; }
   .btn-know:hover { background: #1b8558; }
-  .btn-unknow { background: var(--red); border-color: var(--red); color: #fff; }
+
+  .btn-unknow { background: var(--red); }
   .btn-unknow:hover { background: #c93b40; }
-  .btn-reveal { background: #fff; }
+
+  /* 外圈 SVG：使用高对比的橙色/深灰，白底清晰可见 */
+  .ring-svg {
+    position: absolute;
+    left: -6px;
+    top: -6px;
+    width: calc(100% + 12px);
+    height: calc(100% + 12px);
+    pointer-events: none;
+    z-index: 3;
+    overflow: visible;
+  }
+  .ring-bg {
+    fill: none;
+    stroke: #d1d5db;      /* 浅灰底轨 */
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: #f59e0b;      /* 橙色跑圈线，白底/绿底都醒目 */
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: none;
+  }
 
   .finished-box { text-align: center; padding: 20px 0; }
   .finished-box h2 { margin: 0 0 8px; font-size: 24px; }
@@ -131,7 +185,8 @@
   @media (max-width: 560px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
     .word { font-size: 30px; }
-    .actions button { min-width: 100px; }
+    .pill-btn { min-width: 126px; height: 52px; font-size: 15px; padding: 0 16px; }
+    .btn-reveal { min-width: 120px; padding: 12px 16px; }
   }
 </style>
 </head>
@@ -212,8 +267,22 @@
       </div>
       <div class="actions">
         <button class="btn-reveal" id="btnReveal">显示释义</button>
-        <button class="btn-know hidden" id="btnKnow">认识</button>
-        <button class="btn-unknow hidden" id="btnUnknow">不认识</button>
+
+        <!-- 认识：图标 + 长按环形进度 -->
+        <button class="pill-btn btn-know hidden" id="btnKnow" type="button">
+          <svg class="ring-svg" id="ringSvg">
+            <path class="ring-bg" id="ringBg"></path>
+            <path class="ring-progress" id="ringProgress"></path>
+          </svg>
+          <span class="icon">✓</span>
+          <span class="label">长按认识</span>
+        </button>
+
+        <!-- 不认识：图标 + 点击 -->
+        <button class="pill-btn btn-unknow hidden" id="btnUnknow" type="button">
+          <span class="icon">✕</span>
+          <span class="label">不认识</span>
+        </button>
       </div>
     </div>
 
@@ -341,7 +410,7 @@ const DEFAULT_WORDS = [
 ];
 
 /* ================= 存储与状态 ================= */
-const STORAGE_KEY = "word_review_state_v7";
+const STORAGE_KEY = "word_review_state_v10";
 
 function createWordObjects(pairs) {
   const now = Date.now();
@@ -454,8 +523,6 @@ let currentAudio = null;
 
 function speakWord(text) {
   if (!text) return;
-
-  // 短语里可能带括号说明，简单清理一下更利于朗读
   const cleanText = String(text)
     .replace(/\([^)]*\)/g, " ")
     .replace(/\s+/g, " ")
@@ -464,27 +531,18 @@ function speakWord(text) {
   if (state.voiceSource === "online") {
     const type = state.accent === "uk" ? 1 : 2;
     const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&type=${type}`;
-
     try {
-      if (currentAudio) {
-        currentAudio.pause();
-        currentAudio = null;
-      }
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
       const audio = new Audio(url);
       currentAudio = audio;
       const p = audio.play();
       if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          speakWithBrowser(cleanText);
-        });
+        p.catch(() => speakWithBrowser(cleanText));
       }
       audio.onerror = () => speakWithBrowser(cleanText);
       return;
-    } catch (err) {
-      // 忽略，走浏览器兜底
-    }
+    } catch (err) {}
   }
-
   speakWithBrowser(cleanText);
 }
 
@@ -499,7 +557,6 @@ function speakWithBrowser(text) {
     utter.lang = state.accent === "uk" ? "en-GB" : "en-US";
     utter.rate = 0.95;
     utter.pitch = 1;
-
     const voices = window.speechSynthesis.getVoices();
     if (voices && voices.length) {
       const langPrefix = state.accent === "uk" ? "en-GB" : "en-US";
@@ -550,6 +607,47 @@ function getCurrentItem() {
   return state.queue.find(q => !q.done) || null;
 }
 
+/* ================= 动态生成贴合胶囊的 SVG 路径 ================= */
+let ringLength = 0;
+
+function updateRingPath() {
+  const btn = document.getElementById("btnKnow");
+  const svg = document.getElementById("ringSvg");
+  const pathBg = document.getElementById("ringBg");
+  const pathFg = document.getElementById("ringProgress");
+  if (!btn || !svg || !pathBg || !pathFg) return;
+
+  const rect = btn.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+
+  const w = Math.round(rect.width) + 12;
+  const h = Math.round(rect.height) + 12;
+  const x = 3;
+  const y = 3;
+  const innerW = w - 6;
+  const innerH = h - 6;
+  const r = innerH / 2;
+
+  const d = `
+    M ${x + r} ${y}
+    L ${x + innerW - r} ${y}
+    A ${r} ${r} 0 0 1 ${x + innerW - r} ${y + innerH}
+    L ${x + r} ${y + innerH}
+    A ${r} ${r} 0 0 1 ${x + r} ${y}
+    Z
+  `.replace(/\s+/g, " ").trim();
+
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("width", w);
+  svg.setAttribute("height", h);
+  pathBg.setAttribute("d", d);
+  pathFg.setAttribute("d", d);
+
+  ringLength = pathFg.getTotalLength();
+  pathFg.style.strokeDasharray = `${ringLength} ${ringLength}`;
+  pathFg.style.strokeDashoffset = `${ringLength}`;
+}
+
 /* ================= 渲染 ================= */
 function renderStats() {
   const s = getStats();
@@ -566,9 +664,24 @@ function renderStats() {
   document.getElementById("roundInfo").textContent = `第 ${state.currentRound || 1} 轮`;
 }
 
+function resetHoldButton() {
+  const btnKnow = document.getElementById("btnKnow");
+  const pathFg = document.getElementById("ringProgress");
+  const label = btnKnow.querySelector(".label");
+  if (pathFg && ringLength) {
+    pathFg.style.transition = "none";
+    pathFg.style.strokeDashoffset = `${ringLength}`;
+  }
+  btnKnow.classList.remove("completed");
+  if (label) label.textContent = "长按认识";
+  cancelHold();
+}
+
 function renderCard() {
   const cardArea = document.getElementById("cardArea");
   const finishedArea = document.getElementById("finishedArea");
+
+  resetHoldButton();
 
   const item = getCurrentItem();
   if (state.roundFinished || !item) {
@@ -663,6 +776,76 @@ function answer(isKnow) {
 
   saveState();
   renderCard();
+}
+
+/* ================= 长按“认识”逻辑（1秒，JS逐帧控制进度） ================= */
+let holdTimer = null;
+let holdRaf = null;
+let holdStartTime = 0;
+let holdCompleted = false;
+let holdPointerId = null;
+const HOLD_DURATION = 1000;
+
+function startHold(e) {
+  if (state.roundFinished) return;
+  if (holdTimer || holdRaf) return;
+
+  const btnKnow = document.getElementById("btnKnow");
+  const pathFg = document.getElementById("ringProgress");
+  const label = btnKnow.querySelector(".label");
+  if (!ringLength) updateRingPath();
+
+  holdCompleted = false;
+  holdPointerId = e.pointerId;
+  try { btnKnow.setPointerCapture(e.pointerId); } catch (_) {}
+
+  pathFg.style.transition = "none";
+  pathFg.style.strokeDashoffset = `${ringLength}`;
+  label.textContent = "继续按住...";
+
+  holdStartTime = performance.now();
+
+  function tick(now) {
+    if (holdCompleted) return;
+    const elapsed = now - holdStartTime;
+    const ratio = Math.min(1, elapsed / HOLD_DURATION);
+    pathFg.style.strokeDashoffset = `${ringLength * (1 - ratio)}`;
+
+    if (ratio >= 1) {
+      holdCompleted = true;
+      holdRaf = null;
+      btnKnow.classList.add("completed");
+      label.textContent = "完成";
+      try { btnKnow.releasePointerCapture(holdPointerId); } catch (_) {}
+      holdPointerId = null;
+      answer(true);
+      return;
+    }
+    holdRaf = requestAnimationFrame(tick);
+  }
+  holdRaf = requestAnimationFrame(tick);
+}
+
+function cancelHold() {
+  const btnKnow = document.getElementById("btnKnow");
+  const pathFg = document.getElementById("ringProgress");
+  const label = btnKnow.querySelector(".label");
+  if (holdRaf) {
+    cancelAnimationFrame(holdRaf);
+    holdRaf = null;
+  }
+  if (holdTimer) {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  }
+  if (!holdCompleted && pathFg && ringLength) {
+    pathFg.style.strokeDashoffset = `${ringLength}`;
+    if (label) label.textContent = "长按认识";
+  }
+  if (holdPointerId != null) {
+    try { btnKnow.releasePointerCapture(holdPointerId); } catch (_) {}
+    holdPointerId = null;
+  }
 }
 
 /* ================= 重置 ================= */
@@ -875,7 +1058,6 @@ document.addEventListener("DOMContentLoaded", () => {
     saveState();
   });
 
-  // 显示释义：显示答案、切换按钮、自动发音
   document.getElementById("btnReveal").addEventListener("click", () => {
     const item = getCurrentItem();
     if (!item) return;
@@ -887,21 +1069,30 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btnKnow").classList.remove("hidden");
     document.getElementById("btnUnknow").classList.remove("hidden");
     document.getElementById("btnSpeak").classList.remove("hidden");
-    document.getElementById("answerHint").textContent = "核对释义后，判断认识或不认识";
+    document.getElementById("answerHint").textContent = "核对释义后：不认识可直接点，认识需长按 1 秒";
 
-    if (state.autoSpeak) {
-      speakWord(item.en);
-    }
+    requestAnimationFrame(() => {
+      updateRingPath();
+      resetHoldButton();
+    });
+
+    if (state.autoSpeak) speakWord(item.en);
   });
 
-  // 手动发音
   document.getElementById("btnSpeak").addEventListener("click", () => {
     const item = getCurrentItem();
     if (!item) return;
     speakWord(item.en);
   });
 
-  document.getElementById("btnKnow").addEventListener("click", () => answer(true));
+  const btnKnow = document.getElementById("btnKnow");
+  btnKnow.addEventListener("pointerdown", startHold);
+  btnKnow.addEventListener("pointerup", cancelHold);
+  btnKnow.addEventListener("pointercancel", cancelHold);
+  btnKnow.addEventListener("pointerleave", cancelHold);
+  btnKnow.addEventListener("contextmenu", (e) => e.preventDefault());
+  btnKnow.style.webkitTouchCallout = "none";
+
   document.getElementById("btnUnknow").addEventListener("click", () => answer(false));
 
   document.getElementById("btnNextRound").addEventListener("click", () => {
@@ -974,6 +1165,13 @@ document.addEventListener("DOMContentLoaded", () => {
     state.currentRound = 0;
     buildRoundQueue();
   }
+
+  window.addEventListener("resize", () => {
+    if (!document.getElementById("btnKnow").classList.contains("hidden")) {
+      updateRingPath();
+      resetHoldButton();
+    }
+  });
 
   renderCard();
   renderStats();
