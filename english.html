@@ -68,13 +68,24 @@
   .progress-text { font-size: 13px; color: var(--muted); margin-top: 6px; display: flex; justify-content: space-between; }
 
   .card-area {
-    min-height: 240px; display: flex; flex-direction: column;
+    min-height: 260px; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 10px 0;
   }
   .word { font-size: 38px; font-weight: 700; line-height: 1.25; word-break: break-word; margin-bottom: 10px; }
-  .meaning { font-size: 18px; color: var(--muted); min-height: 26px; margin-bottom: 22px; }
+  .meaning-row {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 34px; margin-bottom: 22px;
+  }
+  .meaning { font-size: 20px; color: var(--muted); font-weight: 500; }
+  .btn-speak {
+    border: 1px solid var(--border); background: #fff; border-radius: 999px;
+    padding: 4px 10px; font-size: 15px; cursor: pointer; line-height: 1.2;
+  }
+  .btn-speak:hover { background: #f1f5ff; }
+  .btn-speak:active { transform: scale(.95); }
+
   .answer-hint { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
-  .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; min-height: 54px; align-items: center; }
   .actions button { min-width: 120px; font-size: 16px; padding: 13px 20px; border-radius: 12px; }
   .btn-know { background: var(--green); border-color: var(--green); color: #fff; }
   .btn-know:hover { background: #1b8558; }
@@ -92,10 +103,10 @@
   .list-panel th { color: var(--muted); font-weight: 600; }
   .list-panel td:last-child { text-align: right; white-space: nowrap; }
   .empty { color: var(--muted); text-align: center; padding: 18px 0; }
-
   .list-actions button { padding: 6px 10px; font-size: 13px; }
 
   .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+  .settings-group { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: center; }
   input[type="number"], textarea, select {
     border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
     font-size: 14px; font-family: inherit; background: #fff; color: var(--text);
@@ -156,7 +167,7 @@
   </div>
 
   <div class="panel" id="reviewPanel">
-    <div class="settings-row" style="justify-content:space-between;margin-bottom:12px;">
+    <div class="settings-group" style="justify-content:space-between;margin-bottom:14px;">
       <div class="settings-row">
         <span>每轮单词数：</span>
         <input type="number" id="roundSizeInput" min="1" max="100" value="15">
@@ -171,14 +182,38 @@
       </div>
     </div>
 
+    <div class="settings-group" style="margin-bottom:16px;">
+      <div class="settings-row">
+        <span>发音源：</span>
+        <select id="voiceSourceSelect">
+          <option value="online">在线有道（推荐，较标准）</option>
+          <option value="browser">浏览器语音</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <span>口音：</span>
+        <select id="accentSelect">
+          <option value="us">美音</option>
+          <option value="uk">英音</option>
+        </select>
+      </div>
+      <label class="settings-row" style="gap:6px;cursor:pointer;">
+        <input type="checkbox" id="autoSpeakCheckbox" checked>
+        <span>显示释义后自动发音</span>
+      </label>
+    </div>
+
     <div id="cardArea" class="card-area">
-      <div class="answer-hint" id="answerHint">点击“显示释义”或直接判断认识/不认识</div>
+      <div class="answer-hint" id="answerHint">先回忆，再点“显示释义”核对答案</div>
       <div class="word" id="wordText">—</div>
-      <div class="meaning" id="meaningText"></div>
+      <div class="meaning-row">
+        <div class="meaning" id="meaningText"></div>
+        <button class="btn-speak hidden" id="btnSpeak" title="发音">🔊 发音</button>
+      </div>
       <div class="actions">
         <button class="btn-reveal" id="btnReveal">显示释义</button>
-        <button class="btn-know" id="btnKnow">认识</button>
-        <button class="btn-unknow" id="btnUnknow">不认识</button>
+        <button class="btn-know hidden" id="btnKnow">认识</button>
+        <button class="btn-unknow hidden" id="btnUnknow">不认识</button>
       </div>
     </div>
 
@@ -189,7 +224,6 @@
     </div>
   </div>
 
-  <!-- 列表弹层（已学会 / 不熟悉共用） -->
   <div class="panel list-panel hidden" id="wordListPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
       <h2 style="margin:0;font-size:18px;" id="wordListTitle">列表</h2>
@@ -307,7 +341,7 @@ const DEFAULT_WORDS = [
 ];
 
 /* ================= 存储与状态 ================= */
-const STORAGE_KEY = "word_review_state_v6";
+const STORAGE_KEY = "word_review_state_v7";
 
 function createWordObjects(pairs) {
   const now = Date.now();
@@ -326,6 +360,9 @@ function createInitialState() {
     words: createWordObjects(DEFAULT_WORDS),
     roundSize: 15,
     direction: "en-zh",
+    voiceSource: "online",
+    accent: "us",
+    autoSpeak: true,
     currentRound: 0,
     queue: [],
     roundFinished: false,
@@ -357,6 +394,9 @@ function loadState() {
 
     saved.roundSize = saved.roundSize || 15;
     saved.direction = saved.direction || "en-zh";
+    saved.voiceSource = saved.voiceSource || "online";
+    saved.accent = saved.accent || "us";
+    saved.autoSpeak = saved.autoSpeak !== false;
     saved.currentRound = saved.currentRound || 0;
     saved.queue = Array.isArray(saved.queue) ? saved.queue.filter(q => q && !q.done) : [];
     saved.queue.forEach(q => {
@@ -407,6 +447,70 @@ function shuffle(arr) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+/* ================= 发音 ================= */
+let currentAudio = null;
+
+function speakWord(text) {
+  if (!text) return;
+
+  // 短语里可能带括号说明，简单清理一下更利于朗读
+  const cleanText = String(text)
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (state.voiceSource === "online") {
+    const type = state.accent === "uk" ? 1 : 2;
+    const url = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(cleanText)}&type=${type}`;
+
+    try {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      const audio = new Audio(url);
+      currentAudio = audio;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          speakWithBrowser(cleanText);
+        });
+      }
+      audio.onerror = () => speakWithBrowser(cleanText);
+      return;
+    } catch (err) {
+      // 忽略，走浏览器兜底
+    }
+  }
+
+  speakWithBrowser(cleanText);
+}
+
+function speakWithBrowser(text) {
+  if (!("speechSynthesis" in window)) {
+    toast("当前浏览器不支持语音播放");
+    return;
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = state.accent === "uk" ? "en-GB" : "en-US";
+    utter.rate = 0.95;
+    utter.pitch = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    if (voices && voices.length) {
+      const langPrefix = state.accent === "uk" ? "en-GB" : "en-US";
+      const matched = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(langPrefix.toLowerCase()))
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en"));
+      if (matched) utter.voice = matched;
+    }
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    toast("语音播放失败");
+  }
 }
 
 /* ================= 抽词 ================= */
@@ -489,12 +593,16 @@ function renderCard() {
   meaningEl.textContent = "";
   meaningEl.dataset.revealed = "false";
 
+  document.getElementById("btnReveal").classList.remove("hidden");
   document.getElementById("btnReveal").textContent =
     state.direction === "en-zh" ? "显示中文" : "显示英文";
+  document.getElementById("btnKnow").classList.add("hidden");
+  document.getElementById("btnUnknow").classList.add("hidden");
+  document.getElementById("btnSpeak").classList.add("hidden");
 
   document.getElementById("answerHint").textContent = item.retry
-    ? "（重做）以第一次作答为准，本次不计入连续次数"
-    : "点击“显示释义”或直接判断认识/不认识";
+    ? "（重做）先回忆，再点“显示释义”核对；本次不计入连续次数"
+    : "先回忆，再点“显示释义”核对答案";
 
   renderStats();
 }
@@ -587,7 +695,10 @@ function resetAll() {
     ...createInitialState(),
     words,
     roundSize: state.roundSize,
-    direction: state.direction
+    direction: state.direction,
+    voiceSource: state.voiceSource,
+    accent: state.accent,
+    autoSpeak: state.autoSpeak
   };
 
   saveState();
@@ -596,7 +707,7 @@ function resetAll() {
   toast("所有进度已重置");
 }
 
-/* ================= 列表弹层（已学会 / 不熟悉共用） ================= */
+/* ================= 列表弹层 ================= */
 function renderWordList(status) {
   const panel = document.getElementById("wordListPanel");
   const titleEl = document.getElementById("wordListTitle");
@@ -743,17 +854,51 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCard();
   });
 
+  const voiceSourceSelect = document.getElementById("voiceSourceSelect");
+  voiceSourceSelect.value = state.voiceSource || "online";
+  voiceSourceSelect.addEventListener("change", () => {
+    state.voiceSource = voiceSourceSelect.value;
+    saveState();
+  });
+
+  const accentSelect = document.getElementById("accentSelect");
+  accentSelect.value = state.accent || "us";
+  accentSelect.addEventListener("change", () => {
+    state.accent = accentSelect.value;
+    saveState();
+  });
+
+  const autoSpeakCheckbox = document.getElementById("autoSpeakCheckbox");
+  autoSpeakCheckbox.checked = state.autoSpeak !== false;
+  autoSpeakCheckbox.addEventListener("change", () => {
+    state.autoSpeak = autoSpeakCheckbox.checked;
+    saveState();
+  });
+
+  // 显示释义：显示答案、切换按钮、自动发音
   document.getElementById("btnReveal").addEventListener("click", () => {
     const item = getCurrentItem();
     if (!item) return;
     const meaningEl = document.getElementById("meaningText");
-    if (meaningEl.dataset.revealed === "true") {
-      meaningEl.textContent = "";
-      meaningEl.dataset.revealed = "false";
-    } else {
-      meaningEl.textContent = state.direction === "en-zh" ? item.zh : item.en;
-      meaningEl.dataset.revealed = "true";
+    meaningEl.textContent = state.direction === "en-zh" ? item.zh : item.en;
+    meaningEl.dataset.revealed = "true";
+
+    document.getElementById("btnReveal").classList.add("hidden");
+    document.getElementById("btnKnow").classList.remove("hidden");
+    document.getElementById("btnUnknow").classList.remove("hidden");
+    document.getElementById("btnSpeak").classList.remove("hidden");
+    document.getElementById("answerHint").textContent = "核对释义后，判断认识或不认识";
+
+    if (state.autoSpeak) {
+      speakWord(item.en);
     }
+  });
+
+  // 手动发音
+  document.getElementById("btnSpeak").addEventListener("click", () => {
+    const item = getCurrentItem();
+    if (!item) return;
+    speakWord(item.en);
   });
 
   document.getElementById("btnKnow").addEventListener("click", () => answer(true));
@@ -764,7 +909,6 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCard();
   });
 
-  // 统计卡片点击查看列表
   document.getElementById("statLearnedCard").addEventListener("click", () => renderWordList("learned"));
   document.getElementById("statUnfamiliarCard").addEventListener("click", () => renderWordList("unfamiliar"));
   document.getElementById("btnCloseList").addEventListener("click", closeWordList);
