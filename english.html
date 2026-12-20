@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>单词复习</title>
 <style>
   :root {
@@ -17,13 +17,14 @@
     --border: #e5e7eb;
     --shadow: 0 6px 24px rgba(0,0,0,.08);
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
     background: var(--bg);
     color: var(--text);
     min-height: 100vh;
+    -webkit-text-size-adjust: 100%;
   }
   .app { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
   header {
@@ -34,10 +35,11 @@
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
   button {
     border: 1px solid var(--border); background: #fff; color: var(--text);
-    padding: 8px 14px; border-radius: 10px; cursor: pointer;
-    font-size: 14px; transition: .15s;
+    padding: 9px 14px; border-radius: 10px; cursor: pointer;
+    font-size: 14px; transition: .15s; touch-action: manipulation;
   }
   button:hover { background: #f1f5ff; border-color: #c7d7ff; }
+  button:active { transform: scale(.98); }
   button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
   button.primary:hover { background: var(--primary-dark); }
   button.danger { color: var(--red); border-color: #f3c4c5; }
@@ -49,9 +51,16 @@
     box-shadow: var(--shadow); padding: 20px; margin-bottom: 18px;
   }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .stat { background: #f8faff; border-radius: 12px; padding: 12px; text-align: center; }
+  .stat {
+    background: #f8faff; border-radius: 12px; padding: 12px; text-align: center;
+    user-select: none; transition: .15s;
+  }
+  .stat.clickable { cursor: pointer; }
+  .stat.clickable:hover { background: #eef4ff; transform: translateY(-1px); }
+  .stat.clickable:active { transform: scale(.98); }
   .stat .num { font-size: 20px; font-weight: 700; color: var(--primary); }
   .stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.clickable .label::after { content: " ▸"; font-size: 10px; color: #9db4e8; }
 
   .progress-wrap { margin-top: 14px; }
   .progress-bar { height: 10px; background: #e9eef9; border-radius: 999px; overflow: hidden; }
@@ -62,11 +71,11 @@
     min-height: 240px; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center; padding: 10px 0;
   }
-  .word { font-size: 36px; font-weight: 700; line-height: 1.25; word-break: break-word; margin-bottom: 10px; }
+  .word { font-size: 38px; font-weight: 700; line-height: 1.25; word-break: break-word; margin-bottom: 10px; }
   .meaning { font-size: 18px; color: var(--muted); min-height: 26px; margin-bottom: 22px; }
   .answer-hint { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
   .actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-  .actions button { min-width: 120px; font-size: 16px; padding: 12px 20px; border-radius: 12px; }
+  .actions button { min-width: 120px; font-size: 16px; padding: 13px 20px; border-radius: 12px; }
   .btn-know { background: var(--green); border-color: var(--green); color: #fff; }
   .btn-know:hover { background: #1b8558; }
   .btn-unknow { background: var(--red); border-color: var(--red); color: #fff; }
@@ -84,16 +93,18 @@
   .list-panel td:last-child { text-align: right; white-space: nowrap; }
   .empty { color: var(--muted); text-align: center; padding: 18px 0; }
 
+  .list-actions button { padding: 6px 10px; font-size: 13px; }
+
   .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
   input[type="number"], textarea, select {
-    border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px;
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
     font-size: 14px; font-family: inherit; background: #fff; color: var(--text);
   }
   input[type="number"] { width: 80px; }
   textarea { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px; }
   .upload-note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
   .file-label {
-    display: inline-block; border: 1px solid var(--border); padding: 7px 12px;
+    display: inline-block; border: 1px solid var(--border); padding: 8px 12px;
     border-radius: 8px; cursor: pointer; font-size: 14px; background: #fff;
   }
   .file-label:hover { background: #f1f5ff; }
@@ -108,7 +119,7 @@
 
   @media (max-width: 560px) {
     .stats { grid-template-columns: repeat(2, 1fr); }
-    .word { font-size: 28px; }
+    .word { font-size: 30px; }
     .actions button { min-width: 100px; }
   }
 </style>
@@ -118,7 +129,6 @@
   <header>
     <h1>单词复习</h1>
     <div class="toolbar">
-      <button id="btnShowLearned">已学会列表</button>
       <button id="btnShowUpload">导入词库</button>
       <button id="btnResetRound" class="danger">重置今日进度</button>
       <button id="btnResetAll" class="danger">重置所有进度</button>
@@ -128,8 +138,12 @@
   <div class="panel" id="statsPanel">
     <div class="stats">
       <div class="stat"><div class="num" id="statTotal">0</div><div class="label">词库总数</div></div>
-      <div class="stat"><div class="num" id="statLearned">0</div><div class="label">已学会</div></div>
-      <div class="stat"><div class="num" id="statUnfamiliar">0</div><div class="label">不熟悉</div></div>
+      <div class="stat clickable" id="statLearnedCard" title="点击查看已学会列表">
+        <div class="num" id="statLearned">0</div><div class="label">已学会</div>
+      </div>
+      <div class="stat clickable" id="statUnfamiliarCard" title="点击查看不熟悉列表">
+        <div class="num" id="statUnfamiliar">0</div><div class="label">不熟悉</div>
+      </div>
       <div class="stat"><div class="num" id="statUnlearned">0</div><div class="label">未学习</div></div>
     </div>
     <div class="progress-wrap">
@@ -175,12 +189,13 @@
     </div>
   </div>
 
-  <div class="panel list-panel hidden" id="learnedPanel">
+  <!-- 列表弹层（已学会 / 不熟悉共用） -->
+  <div class="panel list-panel hidden" id="wordListPanel">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h2 style="margin:0;font-size:18px;">已学会列表</h2>
-      <button id="btnCloseLearned">关闭</button>
+      <h2 style="margin:0;font-size:18px;" id="wordListTitle">列表</h2>
+      <button id="btnCloseList">关闭</button>
     </div>
-    <div id="learnedList"></div>
+    <div id="wordListContainer"></div>
   </div>
 
   <div class="panel hidden" id="uploadPanel">
@@ -298,7 +313,7 @@ function createWordObjects(pairs) {
   const now = Date.now();
   return pairs.map(([en, zh], i) => ({
     id: `w_${now}_${i}`,
-    index: i,          // 固定词库顺序索引
+    index: i,
     en,
     zh,
     status: "unlearned",
@@ -325,12 +340,10 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialState();
     const saved = JSON.parse(raw);
-
     if (!saved || !Array.isArray(saved.words) || saved.words.length === 0) {
       return createInitialState();
     }
 
-    // 修复 id 和 index
     const seen = new Set();
     saved.words.forEach((w, i) => {
       if (!w.id || seen.has(w.id)) {
@@ -396,16 +409,12 @@ function shuffle(arr) {
   return a;
 }
 
-/* ================= 抽词：不熟悉优先，池内从后往前（按 index） ================= */
+/* ================= 抽词 ================= */
 function buildRoundQueue() {
-  if (!state.words.length) {
-    state.words = createWordObjects(DEFAULT_WORDS);
-  }
+  if (!state.words.length) state.words = createWordObjects(DEFAULT_WORDS);
 
   const size = Math.max(1, parseInt(state.roundSize, 10) || 15);
   const active = state.words.filter(w => w.status !== "learned");
-
-  // 按固定顺序 index 从后往前
   const unfamiliar = active.filter(w => w.status === "unfamiliar").sort((a, b) => b.index - a.index);
   const unlearned = active.filter(w => w.status === "unlearned").sort((a, b) => b.index - a.index);
 
@@ -415,7 +424,6 @@ function buildRoundQueue() {
     picked = picked.concat(unlearned.slice(0, size - picked.length));
   }
 
-  // 本轮展示随机
   picked = shuffle(picked);
 
   state.queue = picked.map(w => ({
@@ -434,7 +442,6 @@ function buildRoundQueue() {
   saveState();
 }
 
-/* ================= 当前题 ================= */
 function getCurrentItem() {
   return state.queue.find(q => !q.done) || null;
 }
@@ -475,9 +482,7 @@ function renderCard() {
   cardArea.classList.remove("hidden");
   finishedArea.classList.add("hidden");
 
-  const en = item.en;
-  const zh = item.zh;
-  const front = state.direction === "en-zh" ? en : zh;
+  const front = state.direction === "en-zh" ? item.en : item.zh;
   document.getElementById("wordText").textContent = front;
 
   const meaningEl = document.getElementById("meaningText");
@@ -519,7 +524,6 @@ function answer(isKnow) {
         word.streak = 0;
         word.status = "unfamiliar";
       }
-      // 重做项插入本轮随机位置
       const retryItem = {
         uid: nextUid(),
         wordId: item.wordId,
@@ -592,42 +596,67 @@ function resetAll() {
   toast("所有进度已重置");
 }
 
-/* ================= 已学会 ================= */
-function renderLearnedList() {
-  const container = document.getElementById("learnedList");
-  const learned = state.words.filter(w => w.status === "learned");
-  if (!learned.length) {
-    container.innerHTML = `<div class="empty">还没有已学会的单词，继续加油！</div>`;
+/* ================= 列表弹层（已学会 / 不熟悉共用） ================= */
+function renderWordList(status) {
+  const panel = document.getElementById("wordListPanel");
+  const titleEl = document.getElementById("wordListTitle");
+  const container = document.getElementById("wordListContainer");
+
+  const isLearned = status === "learned";
+  titleEl.textContent = isLearned ? "已学会列表" : "不熟悉列表";
+  panel.classList.remove("hidden");
+
+  const list = state.words.filter(w => w.status === status);
+  if (!list.length) {
+    container.innerHTML = `<div class="empty">${isLearned ? "还没有已学会的单词，继续加油！" : "暂无标记为不熟悉的单词。"}</div>`;
     return;
   }
+
   const table = document.createElement("table");
   table.innerHTML = `<thead><tr><th>英文</th><th>中文</th><th>操作</th></tr></thead><tbody></tbody>`;
   const tbody = table.querySelector("tbody");
-  learned.forEach(w => {
+
+  list.forEach(w => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(w.en)}</td>
       <td>${escapeHtml(w.zh)}</td>
-      <td><button data-id="${w.id}" class="btn-remove-learned">移回复习池</button></td>
+      <td class="list-actions">
+        ${isLearned
+          ? `<button data-id="${w.id}" class="btn-toggle-status">移回复习池</button>`
+          : `<button data-id="${w.id}" class="btn-toggle-status">标记为已学会</button>`
+        }
+      </td>
     `;
     tbody.appendChild(tr);
   });
+
   container.innerHTML = "";
   container.appendChild(table);
 
-  container.querySelectorAll(".btn-remove-learned").forEach(btn => {
+  container.querySelectorAll(".btn-toggle-status").forEach(btn => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.id;
       const w = getWordById(id);
       if (!w) return;
-      w.status = "unfamiliar";
-      w.streak = 0;
+      if (isLearned) {
+        w.status = "unfamiliar";
+        w.streak = 0;
+        toast("已移回复习池（不熟悉）");
+      } else {
+        w.status = "learned";
+        w.streak = 2;
+        toast("已标记为已学会");
+      }
       saveState();
-      renderLearnedList();
       renderStats();
-      toast("已移回复习池（不熟悉）");
+      renderWordList(status);
     });
   });
+}
+
+function closeWordList() {
+  document.getElementById("wordListPanel").classList.add("hidden");
 }
 
 function escapeHtml(s) {
@@ -735,13 +764,10 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCard();
   });
 
-  document.getElementById("btnShowLearned").addEventListener("click", () => {
-    document.getElementById("learnedPanel").classList.remove("hidden");
-    renderLearnedList();
-  });
-  document.getElementById("btnCloseLearned").addEventListener("click", () => {
-    document.getElementById("learnedPanel").classList.add("hidden");
-  });
+  // 统计卡片点击查看列表
+  document.getElementById("statLearnedCard").addEventListener("click", () => renderWordList("learned"));
+  document.getElementById("statUnfamiliarCard").addEventListener("click", () => renderWordList("unfamiliar"));
+  document.getElementById("btnCloseList").addEventListener("click", closeWordList);
 
   document.getElementById("btnShowUpload").addEventListener("click", () => {
     document.getElementById("uploadPanel").classList.remove("hidden");
@@ -757,9 +783,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("uploadResult").textContent =
       `本次解析 ${pairs.length} 条，新增 ${res.added} 条，重复跳过 ${res.skipped} 条。`;
     if (res.added > 0) {
-      if (!state.queue.length || state.queue.every(q => q.done)) {
-        buildRoundQueue();
-      }
+      if (!state.queue.length || state.queue.every(q => q.done)) buildRoundQueue();
       renderCard();
       toast("词库已追加");
     }
@@ -789,9 +813,7 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("uploadResult").textContent =
         `文件解析 ${pairs.length} 条，新增 ${res.added} 条，重复跳过 ${res.skipped} 条。`;
       if (res.added > 0) {
-        if (!state.queue.length || state.queue.every(q => q.done)) {
-          buildRoundQueue();
-        }
+        if (!state.queue.length || state.queue.every(q => q.done)) buildRoundQueue();
         renderCard();
         toast("文件词库已追加");
       }
@@ -803,10 +825,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnResetRound").addEventListener("click", resetToday);
   document.getElementById("btnResetAll").addEventListener("click", resetAll);
 
-  // 关键兜底：确保词库与队列一定存在
-  if (!state.words.length) {
-    state.words = createWordObjects(DEFAULT_WORDS);
-  }
+  if (!state.words.length) state.words = createWordObjects(DEFAULT_WORDS);
   if (!state.queue.length) {
     state.currentRound = 0;
     buildRoundQueue();
